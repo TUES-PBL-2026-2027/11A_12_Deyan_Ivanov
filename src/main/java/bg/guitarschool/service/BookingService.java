@@ -5,6 +5,7 @@ import bg.guitarschool.domain.BookingStatus;
 import bg.guitarschool.domain.Student;
 import bg.guitarschool.domain.Teacher;
 import bg.guitarschool.domain.TimeSlot;
+import bg.guitarschool.notification.SlotListener;
 import bg.guitarschool.pricing.PricingStrategy;
 import bg.guitarschool.repository.BookingRepository;
 import bg.guitarschool.repository.SlotRepository;
@@ -18,6 +19,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Бизнес правилата за записване на уроци. */
@@ -33,6 +35,7 @@ public class BookingService {
     private final TeacherRepository teachers;
     private final PricingStrategy pricing;
     private final Clock clock;
+    private final List<SlotListener> listeners = new ArrayList<>();
 
     public BookingService(BookingRepository bookings, SlotRepository slots,
                           StudentRepository students, TeacherRepository teachers,
@@ -43,6 +46,10 @@ public class BookingService {
         this.teachers = teachers;
         this.pricing = pricing;
         this.clock = clock;
+    }
+
+    public void addListener(SlotListener listener) {
+        listeners.add(listener);
     }
 
     public Booking book(int studentId, int slotId) {
@@ -74,7 +81,9 @@ public class BookingService {
         if (LocalDateTime.now(clock).isAfter(deadline)) {
             throw new BusinessRuleException("Отказът е възможен най-късно 24 часа преди урока");
         }
-        return bookings.save(booking.cancelled());
+        Booking cancelled = bookings.save(booking.cancelled());
+        listeners.forEach(listener -> listener.onSlotFreed(slot));
+        return cancelled;
     }
 
     private void checkSlotIsBookable(TimeSlot slot, LocalDateTime now) {
