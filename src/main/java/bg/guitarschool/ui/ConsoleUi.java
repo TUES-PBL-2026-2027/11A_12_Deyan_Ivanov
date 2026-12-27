@@ -99,10 +99,18 @@ public class ConsoleUi {
         out.println("Добавен е час номер " + slot.id());
     }
 
-    private void book() {
+        private void book() {
         int studentId = chooseStudent();
-        showSlots(schedule.freeSlotsByType(chooseType()));
-        var result = booking.book(studentId, askNumber("Номер на час"));
+        List<TimeSlot> free = schedule.freeSlotsByType(chooseType());
+        showSlots(free);
+        if (free.isEmpty()) {
+            return;
+        }
+        int slotId = askNumber("Номер на час");
+        if (free.stream().noneMatch(slot -> slot.id() == slotId)) {
+            throw new IllegalArgumentException("Изберете номер от показаните часове");
+        }
+        var result = booking.book(studentId, slotId);
         out.println("Записан урок номер " + result.id() + ", цена " + result.price() + " EUR");
     }
 
