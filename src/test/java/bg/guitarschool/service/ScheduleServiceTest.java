@@ -78,6 +78,6 @@ class ScheduleServiceTest {
         bookings.save(new Booking(0, 1, slot.id(), BookingStatus.CONFIRMED, BigDecimal.TEN, NOW));
 
         assertEquals(List.of(), service.freeSlotsByTeacher(teacherId));
-        assertEquals(List.of(slot), service.studentSchedule(1));
+        assertEquals(List.of(slot), service.studentSchedule(1).stream().map(Lesson::slot).toList());
     }
 }

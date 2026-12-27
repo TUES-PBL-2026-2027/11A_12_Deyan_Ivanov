@@ -55,12 +55,12 @@ public class ScheduleService {
                 .toList());
     }
 
-    /** Часовете с активно записване на ученика, подредени по начало. */
-    public List<TimeSlot> studentSchedule(int studentId) {
+    /** Активните уроци на ученика, подредени по начало. */
+    public List<Lesson> studentSchedule(int studentId) {
         return bookings.findByStudentId(studentId).stream()
                 .filter(Booking::isActive)
-                .map(booking -> slots.findById(booking.slotId()).orElseThrow())
-                .sorted(Comparator.comparing(TimeSlot::startTime))
+                .map(booking -> new Lesson(booking, slots.findById(booking.slotId()).orElseThrow()))
+                .sorted(Comparator.comparing(lesson -> lesson.slot().startTime()))
                 .toList();
     }
 
