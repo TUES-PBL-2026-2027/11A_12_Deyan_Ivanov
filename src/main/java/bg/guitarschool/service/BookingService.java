@@ -12,6 +12,7 @@ import bg.guitarschool.repository.TeacherRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
@@ -20,6 +21,7 @@ import java.util.List;
 /** Бизнес правилата за записване на уроци. */
 public class BookingService {
     static final int MAX_LESSONS_PER_WEEK = 3;
+    static final Duration CANCELLATION_NOTICE = Duration.ofHours(24);
     /** Временна фиксирана цена; правилата за отстъпки идват със Strategy. */
     static final BigDecimal STANDARD_PRICE = new BigDecimal("30.00");
 
@@ -52,6 +54,22 @@ public class BookingService {
 
         return bookings.save(new Booking(0, studentId, slotId, BookingStatus.CONFIRMED,
                 STANDARD_PRICE, now));
+    }
+
+    /** Отказ е позволен най-късно 24 часа преди началото (включително). */
+    public Booking cancel(int studentId, int bookingId) {
+        Booking booking = bookings.findById(bookingId)
+                .filter(found -> found.studentId() == studentId)
+                .orElseThrow(() -> new IllegalArgumentException("Нямате записване с id " + bookingId));
+        if (!booking.isActive()) {
+            throw new BusinessRuleException("Записването вече е отказано");
+        }
+        TimeSlot slot = slots.findById(booking.slotId()).orElseThrow();
+        LocalDateTime deadline = slot.startTime().minus(CANCELLATION_NOTICE);
+        if (LocalDateTime.now(clock).isAfter(deadline)) {
+            throw new BusinessRuleException("Отказът е възможен най-късно 24 часа преди урока");
+        }
+        return bookings.save(booking.cancelled());
     }
 
     private void checkSlotIsBookable(TimeSlot slot, LocalDateTime now) {
