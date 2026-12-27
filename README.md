@@ -19,7 +19,7 @@ flowchart TD
 - [x] domain класове
 - [x] repository интерфейси и InMemory хранилища
 - [x] схема на базата (`db/init.sql`)
-- [ ] бизнес правила
+- [x] бизнес правила (ScheduleService, BookingService)
 - [ ] цени (Strategy), чакащи (Observer), месечен отчет
 - [ ] конзолно меню
 - [ ] JDBC и Docker
