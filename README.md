@@ -20,8 +20,8 @@ flowchart TD
 - [x] repository интерфейси и InMemory хранилища
 - [x] схема на базата (`db/init.sql`)
 - [x] бизнес правила (ScheduleService, BookingService)
-- [ ] цени (Strategy), чакащи (Observer), месечен отчет
-- [ ] конзолно меню
+- [x] цени (Strategy), чакащи (Observer), месечен отчет
+- [x] конзолно меню
 - [ ] JDBC и Docker
 
 ## Тестове
@@ -29,3 +29,17 @@ flowchart TD
 ```
 mvn test
 ```
+
+## Стартиране
+
+```
+chcp 65001
+mvn package
+java -jar target/guitar-school-1.0.0.jar
+```
+
+Засега данните се пазят в паметта и се губят при изход.
+
+## Цени
+
+Урокът струва 30 EUR. От петия активен урок има 10% отстъпка, а за ученици отстъпката е 15%. Отстъпките не се сумират.
