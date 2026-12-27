@@ -1,0 +1,96 @@
+package bg.guitarschool.service;
+
+import bg.guitarschool.domain.Booking;
+import bg.guitarschool.domain.BookingStatus;
+import bg.guitarschool.domain.Teacher;
+import bg.guitarschool.domain.TimeSlot;
+import bg.guitarschool.repository.BookingRepository;
+import bg.guitarschool.repository.SlotRepository;
+import bg.guitarschool.repository.StudentRepository;
+import bg.guitarschool.repository.TeacherRepository;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.List;
+
+/** Бизнес правилата за записване на уроци. */
+public class BookingService {
+    static final int MAX_LESSONS_PER_WEEK = 3;
+    /** Временна фиксирана цена; правилата за отстъпки идват със Strategy. */
+    static final BigDecimal STANDARD_PRICE = new BigDecimal("30.00");
+
+    private final BookingRepository bookings;
+    private final SlotRepository slots;
+    private final StudentRepository students;
+    private final TeacherRepository teachers;
+    private final Clock clock;
+
+    public BookingService(BookingRepository bookings, SlotRepository slots,
+                          StudentRepository students, TeacherRepository teachers, Clock clock) {
+        this.bookings = bookings;
+        this.slots = slots;
+        this.students = students;
+        this.teachers = teachers;
+        this.clock = clock;
+    }
+
+    public Booking book(int studentId, int slotId) {
+        students.findById(studentId)
+                .orElseThrow(() -> new IllegalArgumentException("Няма ученик с id " + studentId));
+        TimeSlot slot = slots.findById(slotId)
+                .orElseThrow(() -> new IllegalArgumentException("Няма час с id " + slotId));
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        checkSlotIsBookable(slot, now);
+        List<TimeSlot> booked = activeSlotsOf(studentId);
+        checkNoOverlap(slot, booked);
+        checkWeeklyLimit(slot, booked);
+
+        return bookings.save(new Booking(0, studentId, slotId, BookingStatus.CONFIRMED,
+                STANDARD_PRICE, now));
+    }
+
+    private void checkSlotIsBookable(TimeSlot slot, LocalDateTime now) {
+        if (!slot.startTime().isAfter(now)) {
+            throw new BusinessRuleException("Часът вече е започнал или е минал");
+        }
+        if (bookings.findActiveBySlotId(slot.id()).isPresent()) {
+            throw new BusinessRuleException("Часът вече е зает");
+        }
+        Teacher teacher = teachers.findById(slot.teacherId()).orElseThrow();
+        if (teacher.specialty() != slot.lessonType()) {
+            throw new BusinessRuleException("Преподавателят води само уроци по своята специалност");
+        }
+    }
+
+    private void checkNoOverlap(TimeSlot slot, List<TimeSlot> booked) {
+        if (booked.stream().anyMatch(slot::overlaps)) {
+            throw new BusinessRuleException("Ученикът има друг урок по това време");
+        }
+    }
+
+    /** Седмицата е от понеделник до неделя според датата на урока. */
+    private void checkWeeklyLimit(TimeSlot slot, List<TimeSlot> booked) {
+        LocalDate week = mondayOf(slot);
+        long inSameWeek = booked.stream().filter(other -> mondayOf(other).equals(week)).count();
+        if (inSameWeek >= MAX_LESSONS_PER_WEEK) {
+            throw new BusinessRuleException(
+                    "Най-много " + MAX_LESSONS_PER_WEEK + " записвания на седмица");
+        }
+    }
+
+    private static LocalDate mondayOf(TimeSlot slot) {
+        return slot.startTime().toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
+    private List<TimeSlot> activeSlotsOf(int studentId) {
+        return bookings.findByStudentId(studentId).stream()
+                .filter(Booking::isActive)
+                .map(booking -> slots.findById(booking.slotId()).orElseThrow())
+                .toList();
+    }
+}
