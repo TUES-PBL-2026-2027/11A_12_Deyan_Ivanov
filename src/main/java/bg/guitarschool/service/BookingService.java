@@ -2,8 +2,10 @@ package bg.guitarschool.service;
 
 import bg.guitarschool.domain.Booking;
 import bg.guitarschool.domain.BookingStatus;
+import bg.guitarschool.domain.Student;
 import bg.guitarschool.domain.Teacher;
 import bg.guitarschool.domain.TimeSlot;
+import bg.guitarschool.pricing.PricingStrategy;
 import bg.guitarschool.repository.BookingRepository;
 import bg.guitarschool.repository.SlotRepository;
 import bg.guitarschool.repository.StudentRepository;
@@ -22,26 +24,29 @@ import java.util.List;
 public class BookingService {
     static final int MAX_LESSONS_PER_WEEK = 3;
     static final Duration CANCELLATION_NOTICE = Duration.ofHours(24);
-    /** Временна фиксирана цена; правилата за отстъпки идват със Strategy. */
+    /** Цена на урок преди отстъпките. */
     static final BigDecimal STANDARD_PRICE = new BigDecimal("30.00");
 
     private final BookingRepository bookings;
     private final SlotRepository slots;
     private final StudentRepository students;
     private final TeacherRepository teachers;
+    private final PricingStrategy pricing;
     private final Clock clock;
 
     public BookingService(BookingRepository bookings, SlotRepository slots,
-                          StudentRepository students, TeacherRepository teachers, Clock clock) {
+                          StudentRepository students, TeacherRepository teachers,
+                          PricingStrategy pricing, Clock clock) {
         this.bookings = bookings;
         this.slots = slots;
         this.students = students;
         this.teachers = teachers;
+        this.pricing = pricing;
         this.clock = clock;
     }
 
     public Booking book(int studentId, int slotId) {
-        students.findById(studentId)
+        Student student = students.findById(studentId)
                 .orElseThrow(() -> new IllegalArgumentException("Няма ученик с id " + studentId));
         TimeSlot slot = slots.findById(slotId)
                 .orElseThrow(() -> new IllegalArgumentException("Няма час с id " + slotId));
@@ -53,7 +58,7 @@ public class BookingService {
         checkWeeklyLimit(slot, booked);
 
         return bookings.save(new Booking(0, studentId, slotId, BookingStatus.CONFIRMED,
-                STANDARD_PRICE, now));
+                pricing.calculate(STANDARD_PRICE, student, booked.size() + 1), now));
     }
 
     /** Отказ е позволен най-късно 24 часа преди началото (включително). */

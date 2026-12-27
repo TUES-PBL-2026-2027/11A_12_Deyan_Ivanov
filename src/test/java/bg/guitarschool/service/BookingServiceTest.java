@@ -6,6 +6,7 @@ import bg.guitarschool.domain.Level;
 import bg.guitarschool.domain.Student;
 import bg.guitarschool.domain.Teacher;
 import bg.guitarschool.domain.TimeSlot;
+import bg.guitarschool.pricing.StandardPricing;
 import bg.guitarschool.repository.memory.InMemoryBookingRepository;
 import bg.guitarschool.repository.memory.InMemorySlotRepository;
 import bg.guitarschool.repository.memory.InMemoryStudentRepository;
@@ -29,6 +30,7 @@ class BookingServiceTest {
     private final InMemoryStudentRepository students = new InMemoryStudentRepository();
     private final InMemoryTeacherRepository teachers = new InMemoryTeacherRepository();
     private final BookingService service = new BookingService(bookings, slots, students, teachers,
+            new StandardPricing(),
             Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     private int teacherId;
     private int alex;
