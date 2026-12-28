@@ -9,8 +9,13 @@ CREATE TABLE student (
     name     VARCHAR(100) NOT NULL,
     email    VARCHAR(150) NOT NULL UNIQUE,
     level    VARCHAR(30)  NOT NULL CHECK (level IN ('BEGINNER', 'INTERMEDIATE', 'ADVANCED')),
-    is_pupil BOOLEAN      NOT NULL DEFAULT FALSE
+    is_pupil BOOLEAN      NOT NULL DEFAULT FALSE,
+    username VARCHAR(50),
+    password_hash VARCHAR(64)
 );
+
+CREATE UNIQUE INDEX uq_student_username ON student (LOWER(username))
+    WHERE username IS NOT NULL;
 
 CREATE TABLE time_slot (
     id               SERIAL PRIMARY KEY,
@@ -40,19 +45,3 @@ CREATE TABLE waiting_list (
     UNIQUE (slot_id, student_id)
 );
 
--- Начални данни: приложението няма use case за добавяне на преподаватели и ученици.
-INSERT INTO teacher (name, specialty) VALUES
-    ('Иван Петров', 'ACOUSTIC'),
-    ('Мария Георгиева', 'ELECTRIC'),
-    ('Николай Димитров', 'CLASSICAL');
-
-INSERT INTO student (name, email, level, is_pupil) VALUES
-    ('Алекс Стоянов', 'alex@example.com', 'BEGINNER', TRUE),
-    ('Елена Тодорова', 'elena@example.com', 'INTERMEDIATE', FALSE);
-
--- Примерни свободни часове спрямо деня, в който се създава базата.
-INSERT INTO time_slot (teacher_id, lesson_type, start_time, duration_minutes)
-SELECT id, specialty, CURRENT_DATE + INTERVAL '2 days 10 hours', 60 FROM teacher ORDER BY id;
-
-INSERT INTO time_slot (teacher_id, lesson_type, start_time, duration_minutes)
-SELECT id, specialty, CURRENT_DATE + INTERVAL '3 days 16 hours', 60 FROM teacher ORDER BY id;

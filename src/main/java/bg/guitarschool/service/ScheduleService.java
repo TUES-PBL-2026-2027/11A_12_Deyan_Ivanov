@@ -55,6 +55,27 @@ public class ScheduleService {
                 .toList());
     }
 
+    public List<SlotStatus> allSlotsByTeacher(int teacherId) {
+        return withStatus(slots.findByTeacherId(teacherId));
+    }
+
+    public List<SlotStatus> allSlotsByType(LessonType lessonType) {
+        return withStatus(slots.findAll().stream()
+                .filter(slot -> slot.lessonType() == lessonType)
+                .toList());
+    }
+
+    private List<SlotStatus> withStatus(List<TimeSlot> candidates) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return candidates.stream()
+                .filter(slot -> slot.startTime().isAfter(now))
+                .sorted(Comparator.comparing(TimeSlot::startTime))
+                .map(slot -> new SlotStatus(slot,
+                        teachers.findById(slot.teacherId()).orElseThrow(),
+                        bookings.findActiveBySlotId(slot.id()).map(Booking::studentId).orElse(0)))
+                .toList();
+    }
+
     /** Активните уроци на ученика, подредени по начало. */
     public List<Lesson> studentSchedule(int studentId) {
         return bookings.findByStudentId(studentId).stream()

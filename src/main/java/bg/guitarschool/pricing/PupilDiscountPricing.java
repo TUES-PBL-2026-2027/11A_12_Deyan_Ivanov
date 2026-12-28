@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 
 /** Ученическа отстъпка. */
 public class PupilDiscountPricing implements PricingStrategy {
-    static final int PERCENT = 15;
+    public static final int PERCENT = 15;
 
     @Override
     public BigDecimal calculate(BigDecimal basePrice, Student student, int lessonNumber) {

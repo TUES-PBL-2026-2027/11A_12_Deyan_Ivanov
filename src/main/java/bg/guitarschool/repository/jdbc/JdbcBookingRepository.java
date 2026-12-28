@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public class JdbcBookingRepository implements BookingRepository {
     private static final String SELECT =
@@ -32,6 +33,16 @@ public class JdbcBookingRepository implements BookingRepository {
         database.update("UPDATE booking SET status = ?, price = ? WHERE id = ?",
                 booking.status().name(), booking.price(), booking.id());
         return booking;
+    }
+
+    @Override
+    public void saveAll(List<Booking> bookings) {
+        database.updateBatch("UPDATE booking SET status = ?, price = ? WHERE id = ?",
+                bookings.stream()
+                        .map(booking -> new Object[] {
+                                booking.status().name(), booking.price(), booking.id()
+                        })
+                        .collect(Collectors.toList()));
     }
 
     @Override

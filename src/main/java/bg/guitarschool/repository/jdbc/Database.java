@@ -5,6 +5,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -49,10 +50,50 @@ public class Database {
         return query(sql, row -> row.getInt("id"), params).get(0);
     }
 
-    void update(String sql, Object... params) {
+    public void ensureStudentAuthSchema() {
+        update("ALTER TABLE student ADD COLUMN IF NOT EXISTS username VARCHAR(50)");
+        update("ALTER TABLE student ADD COLUMN IF NOT EXISTS password_hash VARCHAR(64)");
+        update("CREATE UNIQUE INDEX IF NOT EXISTS uq_student_username "
+                + "ON student (LOWER(username)) WHERE username IS NOT NULL");
+    }
+
+    public void update(String sql, Object... params) {
         try (Connection connection = connect();
              PreparedStatement statement = prepare(connection, sql, params)) {
             statement.executeUpdate();
+        } catch (SQLException e) {
+            throw failure(e);
+        }
+    }
+
+    public void updateBatch(String sql, List<Object[]> parameters) {
+        if (parameters.isEmpty()) {
+            return;
+        }
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                for (Object[] row : parameters) {
+                    for (int i = 0; i < row.length; i++) {
+                        statement.setObject(i + 1, row[i]);
+                    }
+                    statement.addBatch();
+                }
+                int[] results = statement.executeBatch();
+                for (int result : results) {
+                    if (result == Statement.EXECUTE_FAILED || result == 0) {
+                        throw new SQLException("Промяната не обнови записване.");
+                    }
+                }
+                connection.commit();
+            } catch (SQLException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            }
         } catch (SQLException e) {
             throw failure(e);
         }

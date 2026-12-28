@@ -20,6 +20,12 @@ public class InMemoryStudentRepository implements StudentRepository {
         if (emailTaken) {
             throw new IllegalStateException("email already registered: " + student.email());
         }
+        boolean usernameTaken = student.username() != null && students.values().stream()
+                .anyMatch(s -> s.id() != student.id() && s.username() != null
+                        && s.username().equalsIgnoreCase(student.username()));
+        if (usernameTaken) {
+            throw new IllegalStateException("username already registered: " + student.username());
+        }
         Student saved = student.id() == 0 ? student.withId(nextId++) : student;
         students.put(saved.id(), saved);
         return saved;
@@ -28,6 +34,14 @@ public class InMemoryStudentRepository implements StudentRepository {
     @Override
     public Optional<Student> findById(int id) {
         return Optional.ofNullable(students.get(id));
+    }
+
+    @Override
+    public Optional<Student> findByUsername(String username) {
+        return students.values().stream()
+                .filter(student -> student.username() != null
+                        && student.username().equalsIgnoreCase(username))
+                .findFirst();
     }
 
     @Override

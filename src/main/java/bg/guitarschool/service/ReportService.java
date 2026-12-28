@@ -9,6 +9,7 @@ import bg.guitarschool.repository.TeacherRepository;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** Месечен отчет: брой уроци и приходи по преподавател. */
 public class ReportService {
@@ -25,6 +26,16 @@ public class ReportService {
     /** Броят се неотказаните уроци, чиято дата е в месеца. */
     public List<TeacherReport> monthlyReport(YearMonth month) {
         return teachers.findAll().stream().map(teacher -> reportFor(teacher, month)).toList();
+    }
+
+    /** Месеците, в които има поне един активен урок. */
+    public List<YearMonth> availableMonths() {
+        return slots.findAll().stream()
+                .filter(slot -> bookings.findActiveBySlotId(slot.id()).isPresent())
+                .map(slot -> YearMonth.from(slot.startTime()))
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     private TeacherReport reportFor(Teacher teacher, YearMonth month) {

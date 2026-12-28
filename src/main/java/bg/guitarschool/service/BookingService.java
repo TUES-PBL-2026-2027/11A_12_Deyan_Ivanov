@@ -7,6 +7,8 @@ import bg.guitarschool.domain.Teacher;
 import bg.guitarschool.domain.TimeSlot;
 import bg.guitarschool.notification.SlotListener;
 import bg.guitarschool.pricing.PricingStrategy;
+import bg.guitarschool.pricing.PupilDiscountPricing;
+import bg.guitarschool.pricing.VolumeDiscountPricing;
 import bg.guitarschool.repository.BookingRepository;
 import bg.guitarschool.repository.SlotRepository;
 import bg.guitarschool.repository.StudentRepository;
@@ -20,6 +22,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** Бизнес правилата за записване на уроци. */
@@ -27,7 +30,7 @@ public class BookingService {
     static final int MAX_LESSONS_PER_WEEK = 3;
     static final Duration CANCELLATION_NOTICE = Duration.ofHours(24);
     /** Цена на урок преди отстъпките. */
-    static final BigDecimal STANDARD_PRICE = new BigDecimal("30.00");
+    public static final BigDecimal STANDARD_PRICE = new BigDecimal("30.00");
 
     private final BookingRepository bookings;
     private final SlotRepository slots;
@@ -50,6 +53,23 @@ public class BookingService {
 
     public void addListener(SlotListener listener) {
         listeners.add(listener);
+    }
+
+    public PriceInfo priceInfo(int studentId) {
+        Student student = students.findById(studentId)
+                .orElseThrow(() -> new IllegalArgumentException("Няма ученик с id " + studentId));
+        int active = activeSlotsOf(studentId).size();
+        return new PriceInfo(STANDARD_PRICE,
+                pricing.calculate(STANDARD_PRICE, student, active + 1),
+                active,
+                Math.max(0, VolumeDiscountPricing.MIN_LESSONS - 1 - active),
+                VolumeDiscountPricing.PERCENT,
+                PupilDiscountPricing.PERCENT,
+                student.isPupil());
+    }
+
+    public void repriceAllActiveBookings() {
+        students.findAll().forEach(student -> repriceActiveBookings(student.id(), student));
     }
 
     public Booking book(int studentId, int slotId) {
@@ -81,9 +101,40 @@ public class BookingService {
         if (LocalDateTime.now(clock).isAfter(deadline)) {
             throw new BusinessRuleException("Отказът е възможен най-късно 24 часа преди урока");
         }
-        Booking cancelled = bookings.save(booking.cancelled());
+        Student student = students.findById(studentId)
+                .orElseThrow(() -> new IllegalArgumentException("Няма ученик с id " + studentId));
+        Booking cancelled = booking.cancelled();
+        cancelAndReprice(studentId, student, cancelled);
         listeners.forEach(listener -> listener.onSlotFreed(slot));
         return cancelled;
+    }
+
+    private void cancelAndReprice(int studentId, Student student, Booking cancelled) {
+        List<Booking> active = bookings.findByStudentId(studentId).stream()
+                .filter(existing -> existing.isActive() && existing.id() != cancelled.id())
+                .sorted(Comparator.comparing(Booking::createdAt).thenComparingInt(Booking::id))
+                .toList();
+        List<Booking> updates = new ArrayList<>(active.size() + 1);
+        updates.add(cancelled);
+        updates.addAll(repriced(active, student));
+        bookings.saveAll(updates);
+    }
+
+    private void repriceActiveBookings(int studentId, Student student) {
+        List<Booking> active = bookings.findByStudentId(studentId).stream()
+                .filter(Booking::isActive)
+                .sorted(Comparator.comparing(Booking::createdAt).thenComparingInt(Booking::id))
+                .toList();
+        bookings.saveAll(repriced(active, student));
+    }
+
+    private List<Booking> repriced(List<Booking> active, Student student) {
+        List<Booking> updates = new ArrayList<>(active.size());
+        for (int i = 0; i < active.size(); i++) {
+            Booking existing = active.get(i);
+            updates.add(existing.withPrice(pricing.calculate(STANDARD_PRICE, student, i + 1)));
+        }
+        return updates;
     }
 
     private void checkSlotIsBookable(TimeSlot slot, LocalDateTime now) {

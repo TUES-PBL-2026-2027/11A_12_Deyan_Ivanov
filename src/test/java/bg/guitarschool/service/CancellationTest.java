@@ -7,7 +7,10 @@ import bg.guitarschool.domain.Level;
 import bg.guitarschool.domain.Student;
 import bg.guitarschool.domain.Teacher;
 import bg.guitarschool.domain.TimeSlot;
+import bg.guitarschool.pricing.BestPricePricing;
+import bg.guitarschool.pricing.PupilDiscountPricing;
 import bg.guitarschool.pricing.StandardPricing;
+import bg.guitarschool.pricing.VolumeDiscountPricing;
 import bg.guitarschool.repository.memory.InMemoryBookingRepository;
 import bg.guitarschool.repository.memory.InMemorySlotRepository;
 import bg.guitarschool.repository.memory.InMemoryStudentRepository;
@@ -15,12 +18,15 @@ import bg.guitarschool.repository.memory.InMemoryTeacherRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CancellationTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2027, 1, 4, 12, 0); // понеделник
@@ -44,8 +50,16 @@ class CancellationTest {
     }
 
     private Booking bookLessonAt(LocalDateTime start) {
+        return bookLessonAt(service, start);
+    }
+
+    private Booking bookLessonAt(BookingService target, LocalDateTime start) {
+        return bookLessonAt(target, alex, start);
+    }
+
+    private Booking bookLessonAt(BookingService target, int studentId, LocalDateTime start) {
         int slotId = slots.save(new TimeSlot(0, teacherId, LessonType.ACOUSTIC, start, 60)).id();
-        return service.book(alex, slotId);
+        return target.book(studentId, slotId);
     }
 
     @Test
@@ -79,5 +93,34 @@ class CancellationTest {
         assertThrows(IllegalArgumentException.class, () -> service.cancel(elena, booking.id()));
         service.cancel(alex, booking.id());
         assertThrows(BusinessRuleException.class, () -> service.cancel(alex, booking.id()));
+    }
+
+    @Test
+    void cancellingBelowFiveRepricesAllRemainingActiveBookings() {
+        BookingService discounted = new BookingService(bookings, slots, students, teachers,
+                new BestPricePricing(List.of(
+                        new StandardPricing(), new VolumeDiscountPricing(), new PupilDiscountPricing())),
+                Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+        List<Booking> original = List.of(
+                bookLessonAt(discounted, elena, NOW.plusDays(3)),
+                bookLessonAt(discounted, elena, NOW.plusDays(4)),
+                bookLessonAt(discounted, elena, NOW.plusDays(5)),
+                bookLessonAt(discounted, elena, NOW.plusDays(10)),
+                bookLessonAt(discounted, elena, NOW.plusDays(11)));
+
+        assertEquals(new BigDecimal("27.00"), original.get(4).price());
+
+        discounted.cancel(elena, original.get(0).id());
+
+        List<Booking> active = bookings.findByStudentId(elena).stream()
+                .filter(Booking::isActive)
+                .toList();
+        assertEquals(4, active.size());
+        assertTrue(active.stream().allMatch(
+                booking -> booking.price().compareTo(new BigDecimal("30.00")) == 0));
+        assertEquals(new BigDecimal("27.00"), discounted.priceInfo(elena).nextPrice());
+
+        Booking fifthActive = bookLessonAt(discounted, elena, NOW.plusDays(12));
+        assertEquals(new BigDecimal("27.00"), fifthActive.price());
     }
 }

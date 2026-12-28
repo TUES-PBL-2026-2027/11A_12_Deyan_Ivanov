@@ -10,7 +10,8 @@ import java.util.List;
 import java.util.Optional;
 
 public class JdbcStudentRepository implements StudentRepository {
-    private static final String SELECT = "SELECT id, name, email, level, is_pupil FROM student";
+    private static final String SELECT =
+            "SELECT id, name, email, level, is_pupil, username, password_hash FROM student";
 
     private final Database database;
 
@@ -22,11 +23,15 @@ public class JdbcStudentRepository implements StudentRepository {
     public Student save(Student student) {
         if (student.id() == 0) {
             return student.withId(database.insert(
-                    "INSERT INTO student (name, email, level, is_pupil) VALUES (?, ?, ?, ?) RETURNING id",
-                    student.name(), student.email(), student.level().name(), student.isPupil()));
+                    "INSERT INTO student (name, email, level, is_pupil, username, password_hash) "
+                            + "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+                    student.name(), student.email(), student.level().name(), student.isPupil(),
+                    student.username(), student.passwordHash()));
         }
-        database.update("UPDATE student SET name = ?, email = ?, level = ?, is_pupil = ? WHERE id = ?",
-                student.name(), student.email(), student.level().name(), student.isPupil(), student.id());
+        database.update("UPDATE student SET name = ?, email = ?, level = ?, is_pupil = ?, "
+                        + "username = ?, password_hash = ? WHERE id = ?",
+                student.name(), student.email(), student.level().name(), student.isPupil(),
+                student.username(), student.passwordHash(), student.id());
         return student;
     }
 
@@ -36,12 +41,19 @@ public class JdbcStudentRepository implements StudentRepository {
     }
 
     @Override
+    public Optional<Student> findByUsername(String username) {
+        return database.queryOne(SELECT + " WHERE LOWER(username) = LOWER(?)",
+                JdbcStudentRepository::map, username);
+    }
+
+    @Override
     public List<Student> findAll() {
         return database.query(SELECT + " ORDER BY id", JdbcStudentRepository::map);
     }
 
     private static Student map(ResultSet row) throws SQLException {
         return new Student(row.getInt("id"), row.getString("name"), row.getString("email"),
-                Level.valueOf(row.getString("level")), row.getBoolean("is_pupil"));
+                Level.valueOf(row.getString("level")), row.getBoolean("is_pupil"),
+                row.getString("username"), row.getString("password_hash"));
     }
 }

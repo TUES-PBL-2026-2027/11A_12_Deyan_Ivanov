@@ -80,4 +80,13 @@ class ScheduleServiceTest {
         assertEquals(List.of(), service.freeSlotsByTeacher(teacherId));
         assertEquals(List.of(slot), service.studentSchedule(1).stream().map(Lesson::slot).toList());
     }
+
+    @Test
+    void allSlotsShowBookedStudentId() {
+        TimeSlot slot = add(TOMORROW);
+        bookings.save(new Booking(0, 7, slot.id(), BookingStatus.CONFIRMED, BigDecimal.TEN, NOW));
+
+        assertEquals(7, service.allSlotsByType(LessonType.ACOUSTIC).get(0).bookedByStudentId());
+        assertEquals(7, service.allSlotsByTeacher(teacherId).get(0).bookedByStudentId());
+    }
 }

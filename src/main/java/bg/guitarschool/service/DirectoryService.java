@@ -1,5 +1,6 @@
 package bg.guitarschool.service;
 
+import bg.guitarschool.domain.LessonType;
 import bg.guitarschool.domain.Student;
 import bg.guitarschool.domain.Teacher;
 import bg.guitarschool.repository.StudentRepository;
@@ -24,4 +25,9 @@ public class DirectoryService {
     public List<Student> students() {
         return students.findAll();
     }
+
+    public Teacher addTeacher(String name, LessonType specialty) {
+        return teachers.save(new Teacher(0, name, specialty));
+    }
+
 }

@@ -21,6 +21,11 @@ public class InMemoryBookingRepository implements BookingRepository {
         return saved;
     }
 
+    @Override
+    public void saveAll(List<Booking> updates) {
+        updates.forEach(this::save);
+    }
+
     /** Повтаря частичния уникален индекс от базата. */
     private void rejectSecondActiveBooking(Booking booking) {
         boolean taken = booking.isActive() && findActiveBySlotId(booking.slotId())

@@ -10,5 +10,7 @@ public interface StudentRepository {
 
     Optional<Student> findById(int id);
 
+    Optional<Student> findByUsername(String username);
+
     List<Student> findAll();
 }

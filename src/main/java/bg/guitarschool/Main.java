@@ -1,9 +1,5 @@
 package bg.guitarschool;
 
-import bg.guitarschool.domain.LessonType;
-import bg.guitarschool.domain.Level;
-import bg.guitarschool.domain.Student;
-import bg.guitarschool.domain.Teacher;
 import bg.guitarschool.notification.WaitingListNotifier;
 import bg.guitarschool.pricing.BestPricePricing;
 import bg.guitarschool.pricing.PricingStrategy;
@@ -27,7 +23,9 @@ import bg.guitarschool.repository.memory.InMemoryStudentRepository;
 import bg.guitarschool.repository.memory.InMemoryTeacherRepository;
 import bg.guitarschool.repository.memory.InMemoryWaitingListRepository;
 import bg.guitarschool.service.BookingService;
+import bg.guitarschool.service.AuthService;
 import bg.guitarschool.service.DirectoryService;
+import bg.guitarschool.service.OverviewService;
 import bg.guitarschool.service.ReportService;
 import bg.guitarschool.service.ScheduleService;
 import bg.guitarschool.service.WaitingListService;
@@ -36,7 +34,6 @@ import bg.guitarschool.ui.ConsoleUi;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Scanner;
 
@@ -55,6 +52,9 @@ public final class Main {
         boolean inMemory = url == null;
         Database database = inMemory ? null
                 : new Database(url, System.getenv("DB_USER"), System.getenv("DB_PASSWORD"));
+        if (!inMemory) {
+            database.ensureStudentAuthSchema();
+        }
 
         TeacherRepository teachers = inMemory
                 ? new InMemoryTeacherRepository() : new JdbcTeacherRepository(database);
@@ -71,32 +71,17 @@ public final class Main {
                 new StandardPricing(), new VolumeDiscountPricing(), new PupilDiscountPricing()));
         ScheduleService schedule = new ScheduleService(teachers, slots, bookings, clock);
         BookingService booking = new BookingService(bookings, slots, students, teachers, pricing, clock);
+        booking.repriceAllActiveBookings();
         booking.addListener(new WaitingListNotifier(waitingList, students, out::println));
-
-        if (inMemory) {
-            addDemoData(teachers, students, schedule, clock);
-        }
+        AuthService auth = new AuthService(students);
+        DirectoryService directory = new DirectoryService(teachers, students);
+        OverviewService overview = new OverviewService(
+                teachers, students, slots, bookings, waitingList, clock);
 
         new ConsoleUi(schedule, booking,
                 new WaitingListService(waitingList, bookings, slots, students, clock),
                 new ReportService(teachers, slots, bookings),
-                new DirectoryService(teachers, students),
+                directory, overview, auth, System.getenv("ADMIN_PASSWORD"),
                 new Scanner(System.in, StandardCharsets.UTF_8), out).run();
-    }
-
-    /** Примерни данни за работа в паметта; същите хора са и в db/init.sql. */
-    private static void addDemoData(TeacherRepository teachers, StudentRepository students,
-                                    ScheduleService schedule, Clock clock) {
-        students.save(new Student(0, "Алекс Стоянов", "alex@example.com", Level.BEGINNER, true));
-        students.save(new Student(0, "Елена Тодорова", "elena@example.com", Level.INTERMEDIATE, false));
-        List<Teacher> added = List.of(
-                teachers.save(new Teacher(0, "Иван Петров", LessonType.ACOUSTIC)),
-                teachers.save(new Teacher(0, "Мария Георгиева", LessonType.ELECTRIC)),
-                teachers.save(new Teacher(0, "Николай Димитров", LessonType.CLASSICAL)));
-        LocalDate firstDay = LocalDate.now(clock).plusDays(2);
-        for (Teacher teacher : added) {
-            schedule.addSlot(teacher.id(), teacher.specialty(), firstDay.atTime(10, 0), 60);
-            schedule.addSlot(teacher.id(), teacher.specialty(), firstDay.plusDays(1).atTime(16, 0), 60);
-        }
     }
 }

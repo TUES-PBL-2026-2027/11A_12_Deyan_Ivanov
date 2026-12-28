@@ -27,4 +27,8 @@ public record Booking(int id, int studentId, int slotId, BookingStatus status,
     public Booking withId(int newId) {
         return new Booking(newId, studentId, slotId, status, price, createdAt);
     }
+
+    public Booking withPrice(BigDecimal newPrice) {
+        return new Booking(id, studentId, slotId, status, newPrice, createdAt);
+    }
 }
