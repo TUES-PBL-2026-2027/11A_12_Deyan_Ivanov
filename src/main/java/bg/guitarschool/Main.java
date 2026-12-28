@@ -15,6 +15,12 @@ import bg.guitarschool.repository.SlotRepository;
 import bg.guitarschool.repository.StudentRepository;
 import bg.guitarschool.repository.TeacherRepository;
 import bg.guitarschool.repository.WaitingListRepository;
+import bg.guitarschool.repository.jdbc.Database;
+import bg.guitarschool.repository.jdbc.JdbcBookingRepository;
+import bg.guitarschool.repository.jdbc.JdbcSlotRepository;
+import bg.guitarschool.repository.jdbc.JdbcStudentRepository;
+import bg.guitarschool.repository.jdbc.JdbcTeacherRepository;
+import bg.guitarschool.repository.jdbc.JdbcWaitingListRepository;
 import bg.guitarschool.repository.memory.InMemoryBookingRepository;
 import bg.guitarschool.repository.memory.InMemorySlotRepository;
 import bg.guitarschool.repository.memory.InMemoryStudentRepository;
@@ -44,11 +50,22 @@ public final class Main {
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
         Clock clock = Clock.systemDefaultZone();
 
-        TeacherRepository teachers = new InMemoryTeacherRepository();
-        StudentRepository students = new InMemoryStudentRepository();
-        SlotRepository slots = new InMemorySlotRepository();
-        BookingRepository bookings = new InMemoryBookingRepository();
-        WaitingListRepository waitingList = new InMemoryWaitingListRepository();
+        // Единственото място, което знае кое хранилище се ползва.
+        String url = System.getenv("DB_URL");
+        boolean inMemory = url == null;
+        Database database = inMemory ? null
+                : new Database(url, System.getenv("DB_USER"), System.getenv("DB_PASSWORD"));
+
+        TeacherRepository teachers = inMemory
+                ? new InMemoryTeacherRepository() : new JdbcTeacherRepository(database);
+        StudentRepository students = inMemory
+                ? new InMemoryStudentRepository() : new JdbcStudentRepository(database);
+        SlotRepository slots = inMemory
+                ? new InMemorySlotRepository() : new JdbcSlotRepository(database);
+        BookingRepository bookings = inMemory
+                ? new InMemoryBookingRepository() : new JdbcBookingRepository(database);
+        WaitingListRepository waitingList = inMemory
+                ? new InMemoryWaitingListRepository() : new JdbcWaitingListRepository(database);
 
         PricingStrategy pricing = new BestPricePricing(List.of(
                 new StandardPricing(), new VolumeDiscountPricing(), new PupilDiscountPricing()));
@@ -56,7 +73,9 @@ public final class Main {
         BookingService booking = new BookingService(bookings, slots, students, teachers, pricing, clock);
         booking.addListener(new WaitingListNotifier(waitingList, students, out::println));
 
-        addDemoData(teachers, students, schedule, clock);
+        if (inMemory) {
+            addDemoData(teachers, students, schedule, clock);
+        }
 
         new ConsoleUi(schedule, booking,
                 new WaitingListService(waitingList, bookings, slots, students, clock),
