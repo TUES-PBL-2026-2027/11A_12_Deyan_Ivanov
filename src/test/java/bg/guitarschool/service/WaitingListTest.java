@@ -65,6 +65,18 @@ class WaitingListTest {
     }
 
     @Test
+    void studentIsNotifiedOnlyOnce() {
+        Booking first = booking.book(alex, slotId);
+        waiting.join(elena, slotId);
+        booking.cancel(alex, first.id());
+
+        Booking second = booking.book(elena, slotId);
+        booking.cancel(elena, second.id());
+
+        assertEquals(1, sent.size());
+    }
+
+    @Test
     void cannotWaitForFreeOrOwnSlot() {
         assertThrows(BusinessRuleException.class, () -> waiting.join(elena, slotId));
 

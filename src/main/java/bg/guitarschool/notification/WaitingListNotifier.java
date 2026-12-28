@@ -8,7 +8,7 @@ import bg.guitarschool.repository.WaitingListRepository;
 import java.time.format.DateTimeFormatter;
 import java.util.function.Consumer;
 
-/** Уведомява чакащите ученици. Начинът на изпращане се подава отвън. */
+/** Уведомява чакащите еднократно и ги маха от списъка. Начинът на изпращане се подава отвън. */
 public class WaitingListNotifier implements SlotListener {
     private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
@@ -29,6 +29,7 @@ public class WaitingListNotifier implements SlotListener {
             students.findById(entry.studentId()).ifPresent(student -> sender.accept(
                     "Известие до " + student.email() + ": часът на "
                             + slot.startTime().format(FORMAT) + " (номер " + slot.id() + ") е свободен"));
+            waitingList.delete(slot.id(), entry.studentId());
         }
     }
 }
