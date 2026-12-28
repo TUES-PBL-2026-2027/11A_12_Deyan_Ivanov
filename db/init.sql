@@ -49,3 +49,10 @@ INSERT INTO teacher (name, specialty) VALUES
 INSERT INTO student (name, email, level, is_pupil) VALUES
     ('Алекс Стоянов', 'alex@example.com', 'BEGINNER', TRUE),
     ('Елена Тодорова', 'elena@example.com', 'INTERMEDIATE', FALSE);
+
+-- Примерни свободни часове спрямо деня, в който се създава базата.
+INSERT INTO time_slot (teacher_id, lesson_type, start_time, duration_minutes)
+SELECT id, specialty, CURRENT_DATE + INTERVAL '2 days 10 hours', 60 FROM teacher ORDER BY id;
+
+INSERT INTO time_slot (teacher_id, lesson_type, start_time, duration_minutes)
+SELECT id, specialty, CURRENT_DATE + INTERVAL '3 days 16 hours', 60 FROM teacher ORDER BY id;
